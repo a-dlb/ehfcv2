@@ -1,0 +1,13 @@
+.DS_Store
+.spyproject/config/codestyle.ini
+.spyproject/config/defaults/defaults-codestyle-0.2.0.ini
+.spyproject/config/defaults/defaults-encoding-0.2.0.ini
+.spyproject/config/defaults/defaults-vcs-0.2.0.ini
+.spyproject/config/defaults/defaults-workspace-0.2.0.ini
+.spyproject/config/encoding.ini
+.spyproject/config/vcs.ini
+.spyproject/config/workspace.ini
+__pycache__/constants.cpython-311.pyc
+__pycache__/engine.cpython-311.pyc
+__pycache__/plot_style.cpython-311.pyc
+__pycache__/plotsQ7.cpython-311.pyc
