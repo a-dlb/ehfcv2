@@ -11,3 +11,4 @@ __pycache__/constants.cpython-311.pyc
 __pycache__/engine.cpython-311.pyc
 __pycache__/plot_style.cpython-311.pyc
 __pycache__/plotsQ7.cpython-311.pyc
+q7_fitting.py
