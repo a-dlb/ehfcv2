@@ -22,6 +22,17 @@ class Engine:
     N_min: float = 2000 # rpm (stall line, from BMW doc.)
     N_max: float = 5000 # rpm (redline, from Bricknell, BMW doc. and the statement)
     i_gen: float = 2.0 # - (reduction ratio of the generator, from statement)
+    N_bsfc: float = 3000 # rpm (minimal bsfc zone, see the bsfc map)
+    
+    # Golverk coefficients of the bsfc (g/kWh) map (from the statement)
+    bsfc_Golverk: tuple = (
+        +4.726e2,
+        -5.426e-2,
+        -7.736,
+        +9.845e-6,
+        +1.308e-4,
+        +9.346e-2,
+        )
     
     # Golverk coefficients of the efficiency map (from the statement)
     gen_Golverk: tuple = (
@@ -35,7 +46,7 @@ class Engine:
         -1.434e-11,
         -3.817e-9,
         +5.683e-7,
-    )
+        )
     
     @property
     def P_2(self):
@@ -358,7 +369,7 @@ class Engine:
         ----------
         N : float or np.ndarray (float)
             Generator rotation speed.
-        C : TYPE
+        C : float
             Generator torque.
 
         Returns
@@ -378,6 +389,35 @@ class Engine:
                )
         
         return eta
+    
+    
+    def bsfc(self, N, C):
+        """
+        Computes the engine bsfc from the Golverk approx. of its map.
+
+        Parameters
+        ----------
+        N : float or np.ndarray (float)
+            Generator rotation speed.
+        C : float
+            Generator torque.
+
+        Returns
+        -------
+        float or np.ndarray (float)
+            Engine bsfc (g/kWh).
+        """
+        
+        # Coefficients C_0 to C_5
+        a = self.bsfc_Golverk
+        
+        # Polynomial of order 2 (see the statement)
+        bsfc = (
+            a[0] + a[1] * N + a[2] * C + a[3] * N**2 + a[4] * N * C + a[5] * C**2
+            )
+        
+        return bsfc
+    
     
     def P_elec_max(self, approx="power"):
         """
@@ -399,7 +439,38 @@ class Engine:
         i_gen = self.i_gen
         
         # Torque of the REX at max. power
-        torque = self.torque(self.N_1, approx)
+        C = self.torque(self.N_1, approx)
         
         # P_elec_max = P_1 * eta_gen (N, T) where N = N_1 * i_gen, T = C / i_gen
-        return self.P_1 * self.eta_generator(self.N_1 * i_gen, torque / i_gen)
+        return self.P_1 * self.eta_generator(self.N_1 * i_gen, C / i_gen)
+    
+    
+    def P_elec_bsfc(self, approx="power"):
+        """
+        Computes the power that is delivered from the REX to the battery at
+        optimal (lowest) bsfc, set by self.N_bsfc. 
+
+        Parameters
+        ----------
+        approx : string, optional
+            Approximation used to compute the torque corresponding to P_max. 
+            The default is "power".
+
+        Returns
+        -------
+        float
+            Power at lowest bsfc delivered by the generator to the battery (W).
+        """
+        
+        i_gen = self.i_gen
+        N = self.N_bsfc
+        
+        # Torque of the REX at N_bsfc
+        C = self.torque(self.N_bsfc, approx)
+        
+        # Power of the REX at N_bsfc
+        P = self.power(self.N_bsfc, approx)
+        
+        # P_elec_bsfc = P * eta_gen (N, T) where N = N_bsfc * i_gen, T = C / i_gen
+        return P * self.eta_generator(N * i_gen, C / i_gen)        
+        

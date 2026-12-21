@@ -33,5 +33,31 @@ def get_style(style="default"):
         "axes.grid": True,
         
         }
+        
+    elif style == "cycle":
+
+        style_dict = {
+
+        "font.family": "sans-serif",
+        "font.sans-serif": "Tahoma",
+        "mathtext.fontset": "dejavuserif",
+        "xtick.labelsize": 16,
+        "ytick.labelsize": 16,
+        "xtick.major.pad": 8,
+        "ytick.major.pad": 8,
+        "font.size": 18,
+        "figure.figsize": (15, 16),
+        "lines.linewidth": 1.5,
+        "axes.labelpad": 10,
+        "savefig.format": 'pdf',
+        "grid.linewidth": 0.6,
+        "xtick.major.size": 6,
+        "ytick.major.size": 6,
+        "legend.fontsize": 14,
+        "figure.constrained_layout.use": True,
+        "lines.markersize": 7,
+        "axes.grid": True,
+
+        }
     
     return style_dict

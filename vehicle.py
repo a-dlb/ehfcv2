@@ -9,7 +9,6 @@ Created on Thu Oct 29 13:32:41 2026
 from constants import G, INCH_TO_M, GEAR_PAIR_EFF, RPM_TO_RADS
 from dataclasses import dataclass
 import numpy as np
-from engine import Engine
 
 # Dataclass for the vehicle, with frozen=True so it can't be changed
 # after being declared
