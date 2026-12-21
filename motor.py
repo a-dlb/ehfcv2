@@ -7,8 +7,9 @@ Created on Thu Oct 29 13:59:44 2026
 """
 
 import numpy as np
-from dataclasses import dataclass
-from constants import RPM_TO_RADS
+from dataclasses import dataclass, field
+from constants import RPM_TO_RADS, P_ACCESSORIES
+from engine import Engine
 
 @dataclass(frozen=True)
 class Motor:
@@ -69,6 +70,50 @@ class Motor:
         # the rpm tab in place).
         return np.where(rpm == 0, 1e-12, rpm)
     
+    def efficiency(self, rpm, torque):
+        """
+        Motor efficiency from the Golverk approximation of its map (-).
+        rpm in rpm, torque in Nm.
+        """
+        c = self.eff_coeffs
+        N, T = rpm, torque
+        return c[0] + c[1]*N + c[2]*T + c[3]*N**2 + c[4]*N*T + c[5]*T**2
+
+    def rex_shaft_power(self, rpm, regime="peak", n_iter=20):
+        """
+        Maximum mechanical power at the motor shaft when the motor is only
+        supplied by the REX (battery depleted):
+            P_REX = eta_m(N, T) * (P_gen - P_acc)
+        Since the motor torque T depends on eta_m, a fixed-point iteration
+        is performed. The torque is capped by the maximum motor torque of the
+        chosen regime (250 Nm peak, 250/k_OC nominal).
+
+        In:
+          rpm (np.array): motor rotation speed in rpm
+          regime (string, optional): "peak" or "nom", default is "peak"
+        Out:
+          (np.array): REX-limited shaft power in W
+        """
+
+        rpm = self._check_rpm(rpm)
+        omega = rpm * RPM_TO_RADS
+
+        torque_cap = self.torque_peak
+        if regime == "nom":
+            torque_cap = torque_cap / self.overcharging_factor
+        elif regime != "peak":
+            raise ValueError(f"regime must be 'peak' or 'nom', not '{regime}'")
+
+        # Electrical power available for the motor (generator - accessories)
+        P_in = self.rex.P_elec_max() - P_ACCESSORIES
+
+        eta = np.full_like(omega, 0.9)
+        for _ in range(n_iter):
+            T = np.minimum(torque_cap, eta * P_in / omega)
+            eta = self.efficiency(rpm, T)
+
+        return eta * P_in
+
     def torque(self, rpm, regime="peak", battery="full"):
         """ 
         Takes an array of rpm and returns an array of the corresponding torque values
@@ -95,10 +140,10 @@ class Motor:
             torque = torque / self.overcharging_factor
             
         elif regime != "peak":
-            raise ValueError(f"power must be 'peak' or 'nom', not '{power}'")
+            raise ValueError(f"regime must be 'peak' or 'nom', not '{regime}'")
             
         if battery == "depleted":
-            torque = np.minimum(torque, self.rex.P_elec_max() / omega)
+            torque = np.minimum(torque, self.rex_shaft_power(rpm, regime) / omega)
             
         elif battery != "full":
             raise ValueError(f"battery must be 'full' or 'depleted', not '{battery}'")
@@ -134,7 +179,7 @@ class Motor:
             raise ValueError(f"regime must be 'peak' or 'nom', not '{regime}'")
             
         if battery == "depleted":
-            power = np.minimum(power, self.rex.P_elec_max())
+            power = np.minimum(power, self.rex_shaft_power(rpm, regime))
             
         elif battery != "full":
             raise ValueError(f"battery must be 'full' or 'depleted', not '{battery}'")

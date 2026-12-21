@@ -37,11 +37,17 @@ def top_speed(vehicle, motor, power="peak", battery="full", v0=0, tol=1e-2, MaxI
     else:
         raise ValueError(f"power must be 'peak' or 'nom', got '{power}'")
         
-    if battery == "depleted":
-        P_1 = min(P_1, motor.rex.P_elec_max())
-    elif battery != "full":
+    if battery not in ("full", "depleted"):
         raise ValueError(f"battery must be 'full' or 'depleted', got '{battery}'")
     
+    def P_avail(v):
+        """ Maximum motor shaft power (W) at speed v (m/s) """
+        if battery == "full":
+            return P_1
+        # Depleted: power supplied by the REX, P_REX = eta_m * (P_gen - P_acc),
+        # with eta_m evaluated at the operating point (depends on the speed)
+        rpm = min(v * vehicle.gear_ratio / R_er * RADS_TO_RPM, motor.max_rpm)
+        return min(P_1, float(motor.rex_shaft_power(rpm, power)))
     
     A = m * G * f0
     B = m * G * f2 + 0.5 * RHO_AIR * S * C_x
@@ -50,7 +56,7 @@ def top_speed(vehicle, motor, power="peak", battery="full", v0=0, tol=1e-2, MaxI
     
     for k in range(MaxIter - 1):
         
-        v_new = np.cbrt( (eta_tr * P_1 - A * v[-1])/B )
+        v_new = np.cbrt( (eta_tr * P_avail(v[-1]) - A * v[-1])/B )
         v.append(v_new)
         
         if np.abs(v[k+1] - v[k]) < tol:
@@ -76,7 +82,7 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
     """
     Computes the max slope the vehicle can overcome for a given speed and mu (rad)
     
-     crit: "friction" (default) or "adhesion"
+     crit: "adhesion" (default) or "traction"
      power: "peak" (default) or "nom"
      speed_units: "kmh" (default) or "ms"
     """
@@ -123,7 +129,7 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
             return theta_max_adhesion
         
         else:
-            raise ValueError("crit must be 'adhesion' or 'traction', not {crit}")
+            raise ValueError(f"crit must be 'adhesion' or 'traction', not '{crit}'")
 
     else:
         
