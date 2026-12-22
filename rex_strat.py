@@ -95,9 +95,6 @@ def load_cell(folder, Q_cell):
     # Charge: V_C(SOC) = OCV_C(SOC) + R_C(SOC) * |i|
     R_C = a_C # len(R_C) = len(SOC)
     OCV_C = b_C # len(OCV_C) = len(SOC)
-    
-    print("Minimum discharge resistance:", np.min(R_D))
-    print("Minimum charge resistance:", np.min(R_C))
 
     # Return a dictionary with keys "Q", "OCV_D", "R_D", "OCV_C" and "R_C"
     # (with the corresponding values for each SOC on the grod). 
@@ -334,10 +331,10 @@ def simulate_cycle(vehicle, motor, t, speed, n_s, n_p, cell,
         elif soc[k] == 0:
             mode = "full"
             
-        #   iii. MODE LOW BSFC otherwise (so if 0 < SOC ≤ soc_thr AND fuel ≠ 0).
+        #   iii. MODE LOW BSFC otherwise (so if 0 < SOC ≤ soc_thr AND fuel ≠ 0).       
         else:
             mode = "bsfc"
-            
+                
         rex_mode[k] = mode
         
         # 3) Check if the motor can output the torque required by the cycle.

@@ -34,6 +34,35 @@ def get_style(style="default"):
         
         }
         
+    elif style == "2fig":
+
+        style_dict = {
+
+        "font.family": "sans-serif",
+        "font.sans-serif": "Tahoma",
+        "mathtext.fontset": "dejavuserif",
+        "xtick.labelsize": 24,
+        "ytick.labelsize": 24,
+        "xtick.major.pad": 12,
+        "ytick.major.pad": 12,
+        "font.size": 28,
+        "figure.figsize": (24, 14),
+        "lines.linewidth": 4,
+        "axes.labelpad": 12,
+        "savefig.format": "pdf",
+        "grid.linewidth": 0.8,
+        "xtick.major.size": 8,
+        "ytick.major.size": 8,
+        "legend.fontsize": 24,
+        "legend.title_fontsize": 26,
+        "figure.constrained_layout.use": True,
+        "figure.constrained_layout.wspace": 0.08,
+        "figure.constrained_layout.hspace": 0.04,
+        "lines.markersize": 5,
+        "axes.grid": True,
+
+        }
+        
     elif style == "cycle":
 
         style_dict = {
@@ -46,7 +75,7 @@ def get_style(style="default"):
         "xtick.major.pad": 8,
         "ytick.major.pad": 8,
         "font.size": 18,
-        "figure.figsize": (15, 16),
+        "figure.figsize": (16, 19),
         "lines.linewidth": 1.5,
         "axes.labelpad": 10,
         "savefig.format": 'pdf',

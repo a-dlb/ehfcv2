@@ -16,13 +16,15 @@ RADS_TO_RPM = 60 / (2 * np.pi) # rpm/rad
 MS_TO_KMH = 3.6 # (km/h)/(m/s)
 KMH_TO_MS = 1/3.6 # (m/s)/(km/h)
 RHO_AIR = 1.23 # kg/m^3
-
+W_TO_KW = 1e-3 # kW/W
+G_TO_KG = 1e-3 # kg/g
+H_TO_S = 3600 # s/h
 
 P_ACCESSORIES = 200 # W 
 ALPHA_REGEN = 0.3  # - 
 P_REGEN_MAX = 50e3  # W 
 BATTERY_CAPACITY = 22.6 # kWh
-RHO_FUEL = 0.745 # kg/L (gasoline)
+RHO_FUEL = 0.746 # kg/L (gasoline)
 V_TANK = 9.0 # L 
 
 P_ACCESSORIES_WINTER = 4342.86 # W 

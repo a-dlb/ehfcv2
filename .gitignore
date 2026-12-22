@@ -15,3 +15,5 @@ q7_fitting.py
 /.spyproject
 /__pycache__
 ~$WLTP.xlsx
+/Graphs
+oldie_q10_constant_cycle.py

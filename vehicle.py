@@ -16,7 +16,7 @@ import numpy as np
 @dataclass(frozen=True)
 class Vehicle:
     
-    vehicle_mass: float = 1390                   # kg
+    vehicle_mass: float = 1195 + 120             # kg (BEV + REX)
     driver_mass: float = 75                      # kg
     fr_ratio: tuple = (0.44, 0.56)               # - (front, rear) (%)
     tire_width: float = 155e-3                   # m
