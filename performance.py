@@ -9,7 +9,7 @@ Created on Thu Oct 29 19:42:57 2026
 from constants import G, RHO_AIR, KMH_TO_MS, RPM_TO_RADS, MS_TO_KMH, RADS_TO_RPM
 import numpy as np
 from resistive_forces import drag_force, net_force
-from scipy.integrate import cumulative_trapezoid
+from scipy.integrate import cumulative_trapezoid, trapezoid
 
 
 def top_speed(vehicle, motor, power="peak", battery="full", v0=0, tol=1e-2, MaxIter=1000):
@@ -117,14 +117,14 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
             d = F_w/(m * G)
             
             ratio = (d - f * np.sqrt(1 + f ** 2 - d ** 2))/(1 + f ** 2)
-            theta_max_traction = np.asin(min(ratio, 1.0))
+            theta_max_traction = np.arcsin(min(ratio, 1.0))
             
             return theta_max_traction
         
         elif crit == "adhesion":
             
             f = vehicle.tire_rr_f0 # low speeds -> f2 negligible
-            theta_max_adhesion = np.atan2(mu * b/L - f, 1 - mu * h/L)
+            theta_max_adhesion = np.arctan2(mu * b/L - f, 1 - mu * h/L)
             
             return theta_max_adhesion
         
@@ -141,7 +141,7 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
             d = (F_w - F_drag)/(m * G)
             
             ratio = (d - f * np.sqrt(1 + f ** 2 - d ** 2))/(1 + f ** 2)
-            theta_max_traction = np.asin(min(ratio, 1.0))
+            theta_max_traction = np.arcsin(min(ratio, 1.0))
             
             return theta_max_traction
         
@@ -153,7 +153,7 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
             C = (mu * h/L - 1) * F_drag
             denom = np.sqrt(A ** 2 + B ** 2) 
             
-            theta_max_adhesion = np.asin(C/denom) - np.asin(A/denom)
+            theta_max_adhesion = np.arcsin(C/denom) - np.arcsin(A/denom)
             
             return theta_max_adhesion
         
@@ -161,7 +161,8 @@ def max_slope(vehicle, motor, power="peak", battery="full", crit="adhesion", sta
             raise ValueError(f"crit must be 'adhesion' or 'traction', not '{crit}'")
             
 
-def accel_time(vehicle, motor, interval, interval_type="speed", power="peak", battery="full"):
+def accel_time(vehicle, motor, interval, interval_type="speed", power="peak", battery="full",
+               return_speed=False):
     
     if interval_type not in ("speed", "distance"):
         raise ValueError(f"interval_type must be 'speed' or 'distance', not '{interval_type}'")
@@ -212,7 +213,7 @@ def accel_time(vehicle, motor, interval, interval_type="speed", power="peak", ba
     inv_F = 1 / F_net
 
     if interval_type == "speed":
-        return m_et * np.trapezoid(inv_F, speed_ms)
+        return m_et * trapezoid(inv_F, speed_ms)
 
     # Distance mode
     
@@ -228,7 +229,12 @@ def accel_time(vehicle, motor, interval, interval_type="speed", power="peak", ba
     # corresponding value in dt by linear interpolation
     
     if target <= dx[-1]:
-        return np.interp(target, dx, dt)
+        t_target = np.interp(target, dx, dt)
+        
+        # Speed reached at the end of the distance (km/h), if asked
+        if return_speed:
+            return t_target, np.interp(target, dx, speed)
+        return t_target
 
     # -> if target_∆x > dx[-1]
     # ∆t = dt[-1] + (target_∆x - dx[-1]) / (v_max in m_s)
@@ -238,5 +244,10 @@ def accel_time(vehicle, motor, interval, interval_type="speed", power="peak", ba
     #                                                 at v_max
     
     else:
-        return dt[-1] + (target - dx[-1]) / speed_ms[-1]
+        t_target = dt[-1] + (target - dx[-1]) / speed_ms[-1]
+        
+        # The vehicle reaches v_max before the end of the distance
+        if return_speed:
+            return t_target, speed[-1]
+        return t_target
     
