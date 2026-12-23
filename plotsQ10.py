@@ -3,12 +3,11 @@
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MultipleLocator
 
-from performance import top_speed
 from consumption import consumption_constant_speed as bat_cons
 from consumption import fuel_consumption_constant_speed as rex_cons
-from constants import KMH_TO_MS, W_TO_KW
+from constants import W_TO_KW
+from rex_strat import SOC
 
 
 def plot_constant_speed(vehicle, motor, speed):
@@ -16,8 +15,9 @@ def plot_constant_speed(vehicle, motor, speed):
     ChatGPT 6.3 Astra-modified plotting function.
     (OpenAI, 2026)
     
-    Plot the results of simulate_cycle against time (min).
-    Optionally display the WLTP phases.
+    Plot the net battery energy consumption and fuel consumption
+    as functions of vehicle speed for the three REX operating modes.
+    Display the corresponding values at selected speeds.
     """
     
     
@@ -33,7 +33,7 @@ def plot_constant_speed(vehicle, motor, speed):
     c = dict(off="deepskyblue", bsfc="limegreen", full="crimson")
     l = dict(off="Off", bsfc="Min. BSFC", full="Max. power")
 
-    idx_ticks = np.searchsorted(speed, s_ticks)
+    idx_ticks = [np.argmin(np.abs(speed - s)) for s in s_ticks]
 
     b_table = []
     r_table = []
@@ -135,6 +135,52 @@ def plot_constant_speed(vehicle, motor, speed):
         title_fontproperties={"weight": "bold"},
         frameon=False
     )
+
+    return fig
+
+
+def plot_battery(cell):
+    """
+    ChatGPT 6.3 Astra-modified plotting function.
+    (OpenAI, 2026)
+    
+    Plot the open-circuit voltage and internal resistance
+    as functions of SOC for charge and discharge.
+    """
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(24,10), sharex=True)
+
+    # Open-circuit voltage (V)
+    ax1.plot(SOC * 1e2, cell["OCV_C"], color="limegreen", ls="-", label="Charge")
+    ax1.plot(SOC * 1e2, cell["OCV_D"], color="#d62728", ls="-", label="Discharge")
+
+    ax1.set_xlabel(r"SOC (%)")
+    ax1.set_ylabel(r"OCV (V)")
+
+    # Internal resistance (mΩ)
+    R_C = cell["R_C"]
+    R_D = cell["R_D"]
+
+    ax2.plot(SOC * 1e2, R_C * 1e3, color="limegreen", ls="-")
+    ax2.plot(SOC * 1e2, R_D * 1e3, color="#d62728", ls="-")
+
+    ax2.set_xlabel(r"SOC (%)")
+    ax2.set_ylabel(r"$R$ (m$\Omega$)")
+    ax2.set_ylim(bottom=0)
+
+    # Common settings
+    for ax in (ax1, ax2):
+        ax.set_xlim(0, 100)
+        ax.grid(True, alpha=0.3)
+
+    # Common legend
+    handles, labels = ax1.get_legend_handles_labels()
+
+    fig.legend(handles, labels,
+               loc="lower center",
+               bbox_to_anchor=(0.5, -0.05),
+               ncol=2,
+               frameon=False)
 
     return fig
 

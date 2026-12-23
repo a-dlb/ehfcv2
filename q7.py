@@ -49,7 +49,6 @@ def main(VERBOSE, PLOT, EXPORT):
             for approx in approxs:
                 
                 fig, legend = plotREXCurves(REX, data, approx, separate_legend=True)
-                plt.show(fig)
                 
                 if EXPORT:
                     fig.savefig(f"Graphs/PC_nul_{approx}.pdf", dpi=300, bbox_inches="tight")

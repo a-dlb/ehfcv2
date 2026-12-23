@@ -131,11 +131,6 @@ def plotREXCurves(engine, data=None, approx="power", separate_legend=False):
 
     ax2.grid(False)
     
-    handles1, labels1 = ax.get_legend_handles_labels()
-    handles2, labels2 = ax2.get_legend_handles_labels()
-    
-    legend = plt.figure(figsize=(0.1, 0.1))
-    
     if separate_legend:
         handles1, labels1 = ax.get_legend_handles_labels()
         handles2, labels2 = ax2.get_legend_handles_labels()

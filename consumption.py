@@ -9,7 +9,7 @@ Created on Thu Nov 12 20:50:42 2026
 import numpy as np
 import pandas as pd
 from resistive_forces import total_force
-from constants import (KMH_TO_MS, RADS_TO_RPM, P_ACCESSORIES, 
+from constants import (KMH_TO_MS, RADS_TO_RPM, P_ACCESSORIES, RPM_TO_RADS,
                        ALPHA_REGEN, P_REGEN_MAX, W_TO_KW, G_TO_KG, RHO_FUEL)
 from performance import top_speed
 
@@ -57,7 +57,7 @@ def battery_power_constant_speed(vehicle, motor, speed, slope=0,  P_acc=P_ACCESS
     Power drawn from the battery P_bat (W) at constant speed
     (!) speed is expected in (km/h) (and slope in (%))
     
-      P_bat = F_t V / (eta_t eta_m(C_m, omega_m)) + P_accessories
+      P_bat = F_t V / (eta_t eta_m(N_m, C_m)) + P_accessories
     """
     
     eta_tr = vehicle.transmission_eff
@@ -115,9 +115,9 @@ def fuel_consumption_constant_speed(vehicle, motor, speed, mode):
     
     elif mode == "bsfc":
         N_bsfc = motor.rex.N_bsfc # rpm
-        C_bsfc = motor.rex.torque(N_bsfc) # Nm
+        C_bsfc = motor.rex.C_bsfc # Nm
         
-        P_REX = motor.rex.power(N_bsfc) # W
+        P_REX = C_bsfc * N_bsfc * RPM_TO_RADS # W
         bsfc = motor.rex.bsfc(N_bsfc, C_bsfc) # g/kWh
     
     elif mode == "full":

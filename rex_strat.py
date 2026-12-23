@@ -8,7 +8,7 @@ Created on Mon Dec 21 15:34:47 2026
 
 import numpy as np
 from consumption import battery_power_cycle, cycle_operating_point
-from constants import RHO_FUEL, V_TANK
+from constants import RHO_FUEL, V_TANK, RPM_TO_RADS
 
 # SOC grid for the whole module
 SOC = np.linspace(0, 1, 201)
@@ -37,16 +37,20 @@ def load_curve(path):
     # but you never know...) for np.interp to work. 
     o = np.argsort(soc) 
     
-    # Get the values on the SOC grid
-    return np.interp(SOC, soc[o], V[o])
+    # Interpolate only within the experimental SOC range
+    return np.interp(SOC, soc[o], V[o], left=np.nan, right=np.nan)
 
 
 def load_cell(folder, Q_cell):
     """
-    Load the cell characteristics from the charge/discharge curves V(SOC), for
-    the three current values (rates 1h, 2h and 4h).
-    Perform a linear regression for each SOC over the three current values, so
-    that V(SOC, i) = OCV(SOC) ±R(SOC) * |i| (see report).
+    Load the cell characteristics from the charge/discharge curves V(SOC)
+    at three different C-rates (1C, C/2 and C/4).
+    Perform a linear regression at each SOC using the available experimental
+    data, such that V(SOC, i) = OCV(SOC) - R(SOC) * i, where i > 0 in
+    discharge and i < 0 in charge.
+    At least two experimental points are required for the regression.
+    Outside this range, the parameters are kept constant at their nearest
+    identifiable values (this is described in the report).
 
     Parameters
     ----------
@@ -83,21 +87,49 @@ def load_cell(folder, Q_cell):
     V_D = np.array([V1_D, V2_D, V4_D])
     V_C = np.array([V1_C, V2_C, V4_C])
 
-    # Linear regression: V(SOC, i) = a * |i| + b, where a = ±R(SOC), b = OCV(SOC)
-    # (Campagna et al., Eq. 12). 
-    a_D, b_D = np.polyfit(currents, V_D, 1) # len(a) = len(b) = len(SOC)
-    a_C, b_C = np.polyfit(currents, V_C, 1) # len(a) = len(b) = len(SOC)
+    # Initialize the linear regression parameters
+    a_D = np.full(len(SOC), np.nan)
+    b_D = np.full(len(SOC), np.nan)
+    a_C = np.full(len(SOC), np.nan)
+    b_C = np.full(len(SOC), np.nan)
 
-    # Discharge: V_D(SOC) = OCV_D(SOC) - R_D(SOC) * |i|
-    R_D = -a_D # len(R_D) = len(SOC)
-    OCV_D = b_D # len(OCV_D) = len(SOC)
+    # Linear regression: V(SOC, i) = a * i + b, where a = -R(SOC), b = OCV(SOC)
+    # (Campagna et al., Eq. 12).
+    for j in range(len(SOC)):
 
-    # Charge: V_C(SOC) = OCV_C(SOC) + R_C(SOC) * |i|
-    R_C = a_C # len(R_C) = len(SOC)
-    OCV_C = b_C # len(OCV_C) = len(SOC)
+        # Only consider available experimental data at SOC[j]
+        valid_D = ~np.isnan(V_D[:, j])
+        valid_C = ~np.isnan(V_C[:, j])
+
+        # At least two points are required to identify both OCV and R
+        if np.sum(valid_D) >= 2:
+            a_D[j], b_D[j] = np.polyfit(currents[valid_D], V_D[valid_D, j], 1)
+
+        # In charging, i < 0 (-currents)
+        if np.sum(valid_C) >= 2:
+            a_C[j], b_C[j] = np.polyfit(-currents[valid_C], V_C[valid_C, j], 1)
+
+    # Discharge: V_D(SOC) = OCV_D(SOC) - R_D(SOC) * i
+    R_D = -a_D
+    OCV_D = b_D
+
+    # Charge: V_C(SOC) = OCV_C(SOC) - R_C(SOC) * i
+    R_C = -a_C
+    OCV_C = b_C
+
+    # At the SOC boundaries, where less than two experimental curves
+    # are available, assume that OCV and R remain constant at their
+    # nearest identifiable values.
+    for param in (OCV_D, R_D, OCV_C, R_C):
+
+        valid = np.flatnonzero(~np.isnan(param))
+
+        # Fill in the extremities with the last valid known param.
+        param[:valid[0]] = param[valid[0]]
+        param[valid[-1] + 1:] = param[valid[-1]]
 
     # Return a dictionary with keys "Q", "OCV_D", "R_D", "OCV_C" and "R_C"
-    # (with the corresponding values for each SOC on the grod). 
+    # (with the corresponding values for each SOC on the grid). 
     return dict(Q=Q_cell, OCV_D=OCV_D, R_D=R_D, OCV_C=OCV_C, R_C=R_C)
 
 
@@ -145,10 +177,12 @@ def current_func(P_cell, soc, cell):
     # We flag the timestep as non achievable (False). 
     if rho < 0:
         return U / (2 * R), False
-    
+
     # The solution is the smallest root of the quadratic equation (*)
     # (Moura et al., Eq. 16)
-    return (U - np.sqrt(rho)) / (2 * R), True
+    i = (U - np.sqrt(rho)) / (2 * R)
+
+    return i, True
 
 
 def fuel_rate(rex, N):
@@ -168,10 +202,15 @@ def fuel_rate(rex, N):
         Fuel rate in the REX (kg/s).
     """
     
-    P = rex.power(N) # W
-    bsfc = rex.bsfc(N, rex.torque(N)) # g/kWh
+    if N == rex.N_bsfc:
+        C = rex.C_bsfc
+        
+    else:
+        C = rex.torque(N)
 
-    # 1e-3 (kW/W) * 1e-3 (kg/g) * (1/3.6e3) (h/s) = (1/3.6)e-9 (kW.kg.h/[W.g.s])
+    P = C * N * RPM_TO_RADS # W
+    bsfc = rex.bsfc(N, C) # g/kWh
+
     return bsfc * P * (1/3.6) * 1e-9 # kg/s
 
 def repeat_cycle(t, speed, n_cycles):
@@ -250,12 +289,12 @@ def simulate_cycle(vehicle, motor, t, speed, n_s, n_p, cell,
     np.ndarray (string)
         REX mode at each time step t ('off', 'bsfc', 'full').
     np.ndarray (float)
-        Battery output current (A) at each time step t.
+        Cell current (A) at each time step t.
     np.ndarray (bool)
         Feasability flags at each time step t (True = infeasible).
     np.ndarray (float)
-        Battery power output to the motor (W). 
-        ! not the battery net output (doesn't take the P_REX input into account)
+        Battery electrical power including traction or regenerative braking,
+        and accessories (so BEFORE subtracting the REX electrical power (W)).
     """
     
     # Power in (< 0) or out (> 0) of the battery at each time step of the cycle
@@ -266,7 +305,7 @@ def simulate_cycle(vehicle, motor, t, speed, n_s, n_p, cell,
 
     rex = motor.rex
     
-    # Power given to the battery by the REX at a given mode (-> P_rex_of[mode])
+    # Electrical power generated by the REX in each mode (W) (-> P_rex_of[mode])
     P_rex_of = {"off": 0.0, "bsfc": rex.P_elec_bsfc(), "full": rex.P_elec_max()}
     
     # Fuel rate in the REX at a given mode (-> mdot_of[mode])
@@ -357,8 +396,8 @@ def simulate_cycle(vehicle, motor, t, speed, n_s, n_p, cell,
         #     (traction power - recovered braking power + accessory power
         #      - REX electrical power) / (n_s * n_p)
         #
-        #     (note that P_bat[k) = traction power - recovered braking power 
-        #      + accessory power])
+        #     (note that P_bat[k] = traction power - recovered braking power 
+        #      + accessory power)
         #
         P_cell = (P_bat[k] - P_rex_of[mode]) / (n_s * n_p)
         
@@ -384,10 +423,10 @@ def simulate_cycle(vehicle, motor, t, speed, n_s, n_p, cell,
         
         #  b) Update the remaining fuel.
         #     fuel[k+1] = fuel[k] - mdot(mode) * ∆t/(rho_fuel) (L)
-        #     max(fuel, 0) : fuel capacity cannot go below 0%.
+        #     max(fuel, 0) : fuel capacity cannot go below 0L.
         fuel[k + 1] = max(fuel[k] - mdot_of[mode] * dt / RHO_FUEL, 0.0)
 
-    # Set the last states after the loop ends (or breaks)
+    # Set the last states after the loop ends (or breaks) using their previous values
     if n > 1:
         rex_mode[n - 1] = rex_mode[n - 2]
         i_cell[n - 1] = i_cell[n - 2]
