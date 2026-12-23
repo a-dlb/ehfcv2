@@ -29,8 +29,7 @@ def get_style(style="default"):
         "ytick.major.size": 10,
         "legend.fontsize": 26,
         "figure.constrained_layout.use": True,
-        "lines.markersize": 5,
-        "axes.grid": True,
+        "lines.markersize": 20,
         
         }
         
@@ -88,5 +87,23 @@ def get_style(style="default"):
         "axes.grid": True,
 
         }
+    
+    # other style dictionnary for the max slope bar chart otherwise it's crappy
+    elif style == "maxslope":
+    
+        style_dict = get_style("default")
+        style_dict.update({
+
+        "xtick.labelsize": 25,
+        "ytick.labelsize": 25,
+        "xtick.major.pad": 8,
+        "ytick.major.pad": 8,
+        "font.size": 28,
+        "figure.figsize": (22, 12),
+        "lines.linewidth": 4,
+        "axes.labelpad": 10,
+        "legend.fontsize": 30,
+
+        })
     
     return style_dict
